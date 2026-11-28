@@ -34,8 +34,11 @@ public static class CoveEventTypes
     /// <summary>A finished download or saved screenshot arrived in a watched folder.</summary>
     public const string FileArrived = "system.file-arrived";
 
-    /// <summary>The song changed.</summary>
+    /// <summary>The song changed. Data: <see cref="SongInfo"/>.</summary>
     public const string SongChanged = "media.song-changed";
+
+    /// <summary>Play/pause changed. Data: <see cref="PlaybackInfo"/>.</summary>
+    public const string PlaybackChanged = "media.playback-changed";
 
     /// <summary>The microphone started or stopped being used, or was muted or unmuted.</summary>
     public const string MicStateChanged = "system.mic-state-changed";
