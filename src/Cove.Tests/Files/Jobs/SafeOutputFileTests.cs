@@ -68,6 +68,18 @@ public sealed class SafeOutputFileTests : IDisposable
     }
 
     [Fact]
+    public void IsTempPath_RecognizesItsOwnTempFiles_ButNotTheFinalOutput()
+    {
+        string input = CreateInput("photo.heic");
+
+        using var output = SafeOutputFile.Create(input, ".jpg");
+
+        // The download watcher relies on this to ignore Cove's own output (S-03).
+        Assert.True(SafeOutputFile.IsTempPath(output.TempPath));
+        Assert.False(SafeOutputFile.IsTempPath(Path.Combine(_folder, "photo.jpg")));
+    }
+
+    [Fact]
     public void CommittingWithoutWritingAnything_Throws()
     {
         string input = CreateInput("photo.heic");
