@@ -3,6 +3,9 @@ using System.Windows;
 using System.Windows.Threading;
 using Cove.Core.Contracts;
 using Cove.Core.Events;
+using Cove.Core.Modules;
+using Cove.Core.Settings;
+using Cove.Files;
 using Cove.UI.Pill;
 using H.NotifyIcon;
 using Microsoft.Win32;
@@ -34,6 +37,9 @@ public partial class App : Application
     private PillController? _pillController;
     private EventBus? _bus;
     private AlertQueue? _alertQueue;
+    private JsonSettingsStore? _settings;
+    private ModuleLoader? _modules;
+    private bool _quitting;
 #if DEBUG
     private DebugHotKey? _testPanelShortcut;
 #endif
@@ -75,10 +81,16 @@ public partial class App : Application
         _pillController = new PillController(_pill, CreatePanels());
 
         // Every event handler runs on the UI thread; the alert queue turns events that carry a
-        // message into alerts on the pill. TODO(C-03): the settings store and module loader join here.
+        // message into alerts on the pill.
         var uiThread = new DispatcherSynchronizationContext(Dispatcher);
         _bus = new EventBus(uiThread);
         _alertQueue = new AlertQueue(_bus, _pillController, uiThread);
+
+        // Modules start from their saved on/off switches, once the pill and the alert queue can
+        // take their events. One that fails is switched off and logged; the rest carry on (C-03).
+        _settings = new JsonSettingsStore(JsonSettingsStore.DefaultFilePath, _bus);
+        _modules = new ModuleLoader(CreateModules(_bus), _settings, _bus);
+        StartModules(_modules);
 #if DEBUG
         AddTestAlertsMenuItem();
         _testPanelShortcut = new DebugHotKey(
@@ -92,7 +104,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        // TODO(C-03): disable every module here, before the tray icon goes away.
+        // Modules were already turned off by Quit (OnQuitClick). If Windows ends the session
+        // instead, they end with the process.
 
         // Stop listening first, so a Menu request can't arrive halfway through shutting down.
         _singleInstance?.Dispose();
@@ -112,6 +125,9 @@ public partial class App : Application
         // Removes the icon now; otherwise a "ghost" icon stays in the tray until the mouse passes over it.
         _trayIcon?.Dispose();
 
+        // Writes any setting still waiting for its delayed save.
+        _settings?.Dispose();
+
         Log.Information("Cove stopped");
         Log.CloseAndFlush();
         base.OnExit(e);
@@ -123,9 +139,47 @@ public partial class App : Application
         Log.Information("Menu requested by a second launch");
     }
 
-    private void OnQuitClick(object sender, RoutedEventArgs e)
+    // Every module Cove runs. Now Playing (S-01) joins with its song alerts in S-06.
+    private static IModule[] CreateModules(IEventBus bus) => [new FilesModule(bus)];
+
+    // async void: called once from OnStartup, so everything in it is caught and logged (CLAUDE.md 10.2).
+    private static async void StartModules(ModuleLoader modules)
     {
+        try
+        {
+            await modules.StartAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Starting modules failed ({Error})", ex.GetType().Name);
+            Log.Debug(ex, "Module start failure");
+        }
+    }
+
+    // Turns every module off first (each within the loader's time limit), so watchers, hooks and
+    // the mic are released before Cove exits. async void: an event handler, so all errors are caught.
+    private async void OnQuitClick(object sender, RoutedEventArgs e)
+    {
+        if (_quitting)
+        {
+            return;
+        }
+
+        _quitting = true;
         Log.Information("Quit chosen from the tray menu");
+        try
+        {
+            if (_modules is not null)
+            {
+                await _modules.StopAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Turning modules off failed ({Error})", ex.GetType().Name);
+            Log.Debug(ex, "Module stop failure");
+        }
+
         Shutdown();
     }
 
@@ -141,7 +195,7 @@ public partial class App : Application
         Dispatcher.InvokeAsync(() => ApplicationThemeManager.ApplySystemTheme());
     }
 
-    // TODO(C-03): add the panels of every switched-on module once the module loader is wired in.
+    // TODO(C-12): add the panels of switched-on modules, following them as modules turn on and off.
     private IPanel[] CreatePanels()
     {
 #if DEBUG
