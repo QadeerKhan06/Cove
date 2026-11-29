@@ -1,0 +1,5 @@
+// Win32 functions and values CsWin32 generates for Cove.System (see CLAUDE.md 7 and 10.5).
+// Global shortcuts (Shortcuts/Win32HotKeyRegistrar.cs): keys that work from any app.
+RegisterHotKey
+UnregisterHotKey
+WM_HOTKEY
