@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- F-04: a terminal harness for trying file jobs without opening Cove. Not shipped in the installer. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>cove-cli</AssemblyName>
+    <RootNamespace>Cove.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cove.Core\Cove.Core.csproj" />
+    <ProjectReference Include="..\Cove.Files\Cove.Files.csproj" />
+  </ItemGroup>
+
+</Project>
