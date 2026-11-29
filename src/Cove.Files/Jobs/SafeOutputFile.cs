@@ -21,6 +21,9 @@ public sealed class SafeOutputFile : IDisposable
     // How many " (n)" names to try before giving up. Far more than any real folder needs.
     private const int MaxNameAttempts = 10_000;
 
+    // Marks a file this class is still writing, e.g. "IMG_001.cove-partial-1a2b3c4d.jpg".
+    private const string TempMarker = ".cove-partial-";
+
     private readonly string _desiredPath;
     private bool _committed;
 
@@ -51,10 +54,17 @@ public sealed class SafeOutputFile : IDisposable
         // Same folder as the output, so the final rename is instant and never copies across drives.
         // Keeps the real extension at the end: Magick.NET and ffmpeg pick the format from it.
         string uniquePart = Guid.NewGuid().ToString("N")[..8];
-        string tempPath = Path.Combine(folder, $"{baseName}.cove-partial-{uniquePart}{extension}");
+        string tempPath = Path.Combine(folder, $"{baseName}{TempMarker}{uniquePart}{extension}");
 
         return new SafeOutputFile(Path.Combine(folder, baseName + extension), tempPath);
     }
+
+    /// <summary>
+    /// True for a file Cove is still writing (a <see cref="TempPath"/>). The download watcher uses it
+    /// to ignore Cove's own output.
+    /// </summary>
+    public static bool IsTempPath(string path) =>
+        Path.GetFileName(path).Contains(TempMarker, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Returns <paramref name="desiredPath"/> if nothing has that name, otherwise the first free

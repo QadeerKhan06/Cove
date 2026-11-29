@@ -5,6 +5,7 @@ using Cove.Core.Contracts;
 using Cove.Core.Events;
 using Cove.Core.Modules;
 using Cove.Core.Settings;
+using Cove.Files;
 using Cove.UI.Pill;
 using H.NotifyIcon;
 using Microsoft.Win32;
@@ -88,7 +89,7 @@ public partial class App : Application
         // Modules start from their saved on/off switches, once the pill and the alert queue can
         // take their events. One that fails is switched off and logged; the rest carry on (C-03).
         _settings = new JsonSettingsStore(JsonSettingsStore.DefaultFilePath, _bus);
-        _modules = new ModuleLoader(CreateModules(), _settings, _bus);
+        _modules = new ModuleLoader(CreateModules(_bus), _settings, _bus);
         StartModules(_modules);
 #if DEBUG
         AddTestAlertsMenuItem();
@@ -138,8 +139,8 @@ public partial class App : Application
         Log.Information("Menu requested by a second launch");
     }
 
-    // Every module Cove runs. S-03 adds the Files module.
-    private static IModule[] CreateModules() => [];
+    // Every module Cove runs. Now Playing (S-01) joins with its song alerts in S-06.
+    private static IModule[] CreateModules(IEventBus bus) => [new FilesModule(bus)];
 
     // async void: called once from OnStartup, so everything in it is caught and logged (CLAUDE.md 10.2).
     private static async void StartModules(ModuleLoader modules)
