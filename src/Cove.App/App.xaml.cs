@@ -6,6 +6,7 @@ using Cove.Core.Events;
 using Cove.Core.Modules;
 using Cove.Core.Settings;
 using Cove.Files;
+using Cove.SystemModules.Quiet;
 using Cove.UI.Pill;
 using H.NotifyIcon;
 using Microsoft.Win32;
@@ -140,7 +141,7 @@ public partial class App : Application
     }
 
     // Every module Cove runs. Now Playing (S-01) joins with its song alerts in S-06.
-    private static IModule[] CreateModules(IEventBus bus) => [new FilesModule(bus)];
+    private static IModule[] CreateModules(IEventBus bus) => [new FilesModule(bus), new QuietModule(bus)];
 
     // async void: called once from OnStartup, so everything in it is caught and logged (CLAUDE.md 10.2).
     private static async void StartModules(ModuleLoader modules)
